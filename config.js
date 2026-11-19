@@ -8,11 +8,35 @@ window.FUDAN_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbzOgu1bApG9tSIylfsxJjEc1ykIx8irvlhYrCU87tT7xCOAfQz5oJ0ZlaUd4MYBPq4/exec',
 
   // フロントエンドのバージョン情報
-  APP_VERSION: '2026.11.04',
-  RELEASE_DATE: '2026-11-04',
+  APP_VERSION: '2026.11.19',
+  RELEASE_DATE: '2026-11-19',
+
+  // 既定のGeminiモデル（ユーザーが画面で選ばなかった時に使う）
+  //   空文字 '' = 自動（汎用の最新モデル）
+  GEMINI_MODEL: '',
+
+  // 画面の「AIモデル」選択肢（value がAPIのモデルID）
+  //   コーデ提案・クローゼット写真の読み取りに使います（試着イメージは専用の画像モデル）
+  //   指定モデルに該当がない（廃止・未公開・名前違い）場合は
+  //   GAS側で汎用の最新モデルへ自動で切り替わります
+  GEMINI_MODEL_OPTIONS: [
+    { value: '',                  label: '自動モード（汎用の最新）' },
+    { value: 'gemini-4-hydrogen', label: '4 Hydrogen（日々の暮らしをサポート）' },
+    { value: 'gemini-4-neon',     label: '4 Neon（Deeper analysis）' },
+    { value: 'gemini-4-carbon',   label: '4 Carbon（Code & complex work）' },
+    { value: 'gemini-4-argon',    label: '4 Argon' },
+    { value: 'gemini-3.8-flash',  label: '3.8 Flash' },
+    { value: 'gemini-3.5-flash',  label: '3.5 Flash' }
+  ],
 
   // 更新履歴（新しい順）
   CHANGELOG: [
+    { version: '2026.11.19', date: '2026-11-19', notes: [
+      'AIモデルを画面で選べるように（自動モード／4 Hydrogen／4 Neon／4 Carbon／4 Argon／3.8 Flash／3.5 Flash）',
+      '選んだモデルはコーデ提案とクローゼット写真の読み取りに使用し、端末に記憶',
+      '選んだモデルが使えない時は、汎用の最新モデルに自動で切り替え',
+      'バージョン情報に実際に使われたモデルを表示'
+    ]},
     { version: '2026.11.04', date: '2026-11-04', notes: [
       '公開・非公開の初期設定をすべて「非公開」に（コーデ／公開相手／試着イメージ）',
       'コーデを「LINEで送る」「その他で送る」「リンクをコピー」でその場で共有できるように',

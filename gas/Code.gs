@@ -12,13 +12,24 @@
  *   下の MODEL_SETTINGS が既定値です。スクリプトプロパティに同じ名前で値を入れると、
  *   コードを書き換えずにそちらが優先されます（モデル更新・提供終了時の切り替え用）。
  *     キー                  用途                                既定値
- *     GEMINI_TEXT_MODEL   : コーデ提案に使うモデル              … gemini-3.6-flash
- *     GEMINI_VISION_MODEL : クローゼット写真の読み取りに使うモデル … gemini-3.6-flash
+ *     GEMINI_TEXT_MODEL   : コーデ提案に使うモデル              … gemini-flash-latest（自動）
+ *     GEMINI_VISION_MODEL : クローゼット写真の読み取りに使うモデル … gemini-flash-latest（自動）
  *     GEMINI_IMAGE_MODEL  : 試着イメージ生成に使う画像モデル      … gemini-3.1-flash-image
  *     GEMINI_API_VERSION  : Gemini APIのバージョン（v1beta / v1） … v1beta
  *     LIGHTX_API_VERSION  : LightX APIのバージョン（v1 など）    … v1
  *   ※既定値を変えるときは、下の MODEL_SETTINGS とこの一覧の両方を更新してください。
  *   現在の設定はエディタで showModelSettings() を実行するとログに表示されます。
+ *
+ * ■画面で選んだAIモデル（コーデ提案・写真読み取り）
+ *   画面の「AIモデル」選択（config.js の GEMINI_MODEL_OPTIONS）で選ばれたモデルが最優先です。
+ *   使うモデルの決定順:
+ *     1. 画面で選ばれたモデル（「自動モード」の時は空）
+ *     2. スクリプトプロパティ GEMINI_TEXT_MODEL / GEMINI_VISION_MODEL
+ *     3. 汎用の最新モデル FALLBACK_GEMINI_MODELS の先頭
+ *   指定モデルに該当がない（廃止・未公開・名前違い）場合は、FALLBACK_GEMINI_MODELS を
+ *   先頭から順に試して自動で切り替えます。
+ *   ※モデル名は "gemini-" で始まる英小文字・数字・ハイフン・ドットのみ受け付けます。
+ *   ※試着イメージ（画像生成）は専用の画像モデル（GEMINI_IMAGE_MODEL）を使うため、この選択の対象外です。
  *
  * ■スプレッドシート構成
  *   シート「Users」   : UserID / Email / PasswordHash / Salt / RegisteredAt / AgeGroup / UsualStyle / NgElements / PhotoFront / PhotoBack / PhotoLeft / PhotoRight / Gender / HairStyle / PasswordResetRequired
@@ -41,8 +52,8 @@
  *   ※LightX APIが画像を取得できるよう、保存した画像は「リンクを知っている全員が閲覧可」で共有されます。
  */
 
-const API_VERSION = '2026.11.04';
-const API_RELEASE_DATE = '2026-11-04';
+const API_VERSION = '2026.11.19';
+const API_RELEASE_DATE = '2026-11-19';
 const SESSION_TTL_SEC = 21600; // 6時間（CacheServiceの上限）
 
 // ============================================================
@@ -50,8 +61,8 @@ const SESSION_TTL_SEC = 21600; // 6時間（CacheServiceの上限）
 //   スクリプトプロパティに同名の値があればそちらを優先
 // ============================================================
 const MODEL_SETTINGS = {
-  GEMINI_TEXT_MODEL:   'gemini-3.6-flash',        // コーデ提案
-  GEMINI_VISION_MODEL: 'gemini-3.6-flash',        // クローゼット写真の読み取り
+  GEMINI_TEXT_MODEL:   'gemini-flash-latest',     // コーデ提案（自動＝汎用の最新）
+  GEMINI_VISION_MODEL: 'gemini-flash-latest',     // クローゼット写真の読み取り（自動＝汎用の最新）
   GEMINI_IMAGE_MODEL:  'gemini-3.1-flash-image',  // 試着イメージ生成（Nano Banana 2）
   GEMINI_API_VERSION:  'v1beta',
   LIGHTX_API_VERSION:  'v1'
@@ -65,6 +76,72 @@ function getSetting_(key) {
 function getGeminiTextModel_()   { return getSetting_('GEMINI_TEXT_MODEL'); }
 function getGeminiVisionModel_() { return getSetting_('GEMINI_VISION_MODEL'); }
 function getGeminiImageModel_()  { return getSetting_('GEMINI_IMAGE_MODEL'); }
+
+// 指定なし・該当なしの時に使う汎用最新モデル（先頭から順に試す）
+//   gemini-flash-latest : Googleが常に最新の汎用モデルへ自動で差し替えるエイリアス
+//   gemini-4-hydrogen   : 2026年11月時点の汎用最新モデル（「日々の暮らしをサポート」）
+//   gemini-3.8-flash    : 最終的な保険
+const FALLBACK_GEMINI_MODELS = ['gemini-flash-latest', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+const GEMINI_MODEL_PATTERN = /^gemini-[a-z0-9][a-z0-9.\-]{0,60}$/;
+const GEMINI_RETRY_CODES = [429, 500, 503];
+const GEMINI_MAX_ATTEMPTS = 3;
+
+// 画面で選ばれたモデル → スクリプトプロパティ → 汎用最新 の順で決定
+function resolveGeminiModel_(requested, settingKey) {
+  const req = String(requested || '').trim().toLowerCase();
+  if (req && GEMINI_MODEL_PATTERN.test(req)) return req;
+  const prop = String(PropertiesService.getScriptProperties().getProperty(settingKey) || '').trim().toLowerCase();
+  if (prop && GEMINI_MODEL_PATTERN.test(prop)) return prop;
+  return FALLBACK_GEMINI_MODELS[0];
+}
+
+function isModelNotFound_(code, text) {
+  if (code === 404) return true;
+  if (code === 400) {
+    return /not found|is not supported|NOT_FOUND|unknown model|invalid model/i.test(text || '');
+  }
+  return false;
+}
+
+// 1つのモデルを呼ぶ（429/500/503 は少し待って再試行）
+function fetchGeminiOnce_(model, apiKey, payload) {
+  const url = geminiEndpoint_(encodeURIComponent(model));
+  let res = null;
+  for (let attempt = 1; attempt <= GEMINI_MAX_ATTEMPTS; attempt++) {
+    res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-goog-api-key': apiKey },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    const code = res.getResponseCode();
+    if (GEMINI_RETRY_CODES.indexOf(code) === -1 || attempt === GEMINI_MAX_ATTEMPTS) break;
+    Utilities.sleep(1500 * attempt);
+  }
+  return { code: res.getResponseCode(), text: res.getContentText() };
+}
+
+// 指定モデルで呼び、該当がなければ汎用最新モデルへ順に切り替える
+//   戻り値: { json, usedModel }
+function callGeminiWithFallback_(model, apiKey, payload) {
+  const candidates = [model].concat(FALLBACK_GEMINI_MODELS.filter(function (m) { return m !== model; }));
+  let usedModel = model;
+  let res = null;
+  for (let i = 0; i < candidates.length; i++) {
+    usedModel = candidates[i];
+    res = fetchGeminiOnce_(usedModel, apiKey, payload);
+    if (!isModelNotFound_(res.code, res.text)) break;
+    console.warn('Geminiモデル「' + usedModel + '」に該当がないため次の候補に切り替えます');
+  }
+  if (res.code !== 200) {
+    if (res.code === 429) {
+      throw new Error('Gemini APIの利用上限に達しました（' + usedModel + '）。しばらく時間をおいてから再度お試しください。');
+    }
+    throw new Error('Gemini APIエラー (' + res.code + ', ' + usedModel + '): ' + res.text.slice(0, 300));
+  }
+  return { json: JSON.parse(res.text), usedModel: usedModel };
+}
 
 function geminiEndpoint_(model) {
   return 'https://generativelanguage.googleapis.com/' + getSetting_('GEMINI_API_VERSION') +
@@ -800,9 +877,12 @@ function handleAnalyzeWardrobePhoto(body) {
   }
   const mimeType = body.mimeType || 'image/jpeg';
 
-  let items;
+  const model = resolveGeminiModel_(body.model, 'GEMINI_VISION_MODEL');
+  let items, usedModel;
   try {
-    items = callGeminiForWardrobePhoto_(body.imageBase64, mimeType);
+    const r = callGeminiForWardrobePhoto_(body.imageBase64, mimeType, model);
+    items = r.items;
+    usedModel = r.usedModel;
   } catch (err) {
     return { success: false, error: '写真の読み取りに失敗しました: ' + err.message };
   }
@@ -818,10 +898,10 @@ function handleAnalyzeWardrobePhoto(body) {
     return { success: false, error: '写真の保存に失敗しました: ' + err.message };
   }
 
-  return { success: true, photoUrl: saved.directUrl, items: items };
+  return { success: true, photoUrl: saved.directUrl, items: items, model: usedModel, requestedModel: model, fallback: usedModel !== model };
 }
 
-function callGeminiForWardrobePhoto_(imageBase64, mimeType) {
+function callGeminiForWardrobePhoto_(imageBase64, mimeType, model) {
   const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   if (!apiKey) {
     throw new Error('GEMINI_API_KEYが設定されていません。');
@@ -843,7 +923,6 @@ function callGeminiForWardrobePhoto_(imageBase64, mimeType) {
     '{ "items": [ { "category": "トップス", "name": "アイテム名", "color": "白", "brand": "", "memo": "特徴" } ] }'
   ].join('\n');
 
-  const url = geminiEndpoint_(getGeminiVisionModel_()) + '?key=' + apiKey;
   const payload = {
     contents: [{
       role: 'user',
@@ -855,18 +934,8 @@ function callGeminiForWardrobePhoto_(imageBase64, mimeType) {
     generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
   };
 
-  const response = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  });
-
-  if (response.getResponseCode() !== 200) {
-    throw new Error('Gemini APIエラー (' + response.getResponseCode() + '): ' + response.getContentText());
-  }
-
-  const json = JSON.parse(response.getContentText());
+  const result = callGeminiWithFallback_(model || resolveGeminiModel_('', 'GEMINI_VISION_MODEL'), apiKey, payload);
+  const json = result.json;
   if (!json.candidates || !json.candidates.length) {
     throw new Error('Gemini APIから有効な応答が得られませんでした。');
   }
@@ -880,7 +949,7 @@ function callGeminiForWardrobePhoto_(imageBase64, mimeType) {
     throw new Error('AIの応答をJSONとして解析できませんでした。');
   }
 
-  return (parsed.items || []).slice(0, 5).map(function (it) {
+  const items = (parsed.items || []).slice(0, 5).map(function (it) {
     return {
       category: WARDROBE_CATEGORIES.indexOf(it.category) !== -1 ? it.category : 'トップス',
       name: String(it.name || '').trim().slice(0, 100),
@@ -889,6 +958,7 @@ function callGeminiForWardrobePhoto_(imageBase64, mimeType) {
       memo: String(it.memo || '').trim().slice(0, 200)
     };
   }).filter(function (it) { return it.name; });
+  return { items: items, usedModel: result.usedModel };
 }
 
 // ============================================================
@@ -963,6 +1033,7 @@ function handleGenerateProposal(body) {
   const temperature = body.temperature || '';
   const ownedItems = body.ownedItems || '';
   const mode = PROPOSAL_MODES.hasOwnProperty(body.mode) ? body.mode : 'new';
+  const requestedModel = resolveGeminiModel_(body.model, 'GEMINI_TEXT_MODEL');
   let budgetMin = mode === 'owned' ? 0 : toBudgetNumber_(body.budgetMin);
   let budgetMax = mode === 'owned' ? 0 : toBudgetNumber_(body.budgetMax);
   if (budgetMin && budgetMax && budgetMin > budgetMax) {
@@ -987,6 +1058,7 @@ function handleGenerateProposal(body) {
   wardrobe.forEach(function (w) { wardrobeMap[w.itemId] = w; });
 
   let proposal;
+  let options = {};
   try {
     const usersSheet = getUsersSheet_();
     const userRecord = findUserById_(usersSheet, userId);
@@ -998,10 +1070,11 @@ function handleGenerateProposal(body) {
       hairStyle: userRecord.row[13]
     } : { ageGroup: '', usualStyle: '', ngElements: '', gender: '', hairStyle: '' };
 
-    const options = {
+    options = {
       brands: brands, topColors: topColors, bottomColors: bottomColors, topStyles: topStyles, bottomStyles: bottomStyles,
       scene: scene, mood: mood, temperature: temperature, ownedItems: ownedItems, profile: profile,
-      mode: mode, budgetMin: budgetMin, budgetMax: budgetMax, wardrobe: wardrobe, retryNote: ''
+      mode: mode, budgetMin: budgetMin, budgetMax: budgetMax, wardrobe: wardrobe, retryNote: '',
+      model: requestedModel
     };
 
     proposal = annotateProposalPrices_(callGeminiForProposal_(options), mode, budgetMin, budgetMax, wardrobeMap);
@@ -1047,7 +1120,10 @@ function handleGenerateProposal(body) {
     success: true,
     historyId: historyId,
     createdAt: createdAt.toISOString(),
-    proposal: proposal
+    proposal: proposal,
+    model: options.usedModel || requestedModel,
+    requestedModel: requestedModel,
+    fallback: !!options.usedModel && options.usedModel !== requestedModel
   };
 }
 
@@ -1189,7 +1265,6 @@ function callGeminiForProposal_(options) {
   }
 
   const prompt = buildStylistPrompt_(options);
-  const url = geminiEndpoint_(getGeminiTextModel_()) + '?key=' + apiKey;
 
   const payload = {
     contents: [
@@ -1201,21 +1276,9 @@ function callGeminiForProposal_(options) {
     }
   };
 
-  const response = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  });
-
-  const statusCode = response.getResponseCode();
-  const responseText = response.getContentText();
-
-  if (statusCode !== 200) {
-    throw new Error('Gemini APIエラー (' + statusCode + '): ' + responseText);
-  }
-
-  const json = JSON.parse(responseText);
+  const result = callGeminiWithFallback_(options.model || resolveGeminiModel_('', 'GEMINI_TEXT_MODEL'), apiKey, payload);
+  options.usedModel = result.usedModel;
+  const json = result.json;
   const candidates = json.candidates;
   if (!candidates || !candidates.length) {
     throw new Error('Gemini APIから有効な応答が得られませんでした。');
@@ -1476,6 +1539,8 @@ function handleGetVersion() {
     apiVersion: API_VERSION,
     releaseDate: API_RELEASE_DATE,
     geminiImageModel: getGeminiImageModel_(),
+    defaultModel: resolveGeminiModel_('', 'GEMINI_TEXT_MODEL'),
+    fallbackModels: FALLBACK_GEMINI_MODELS,
     models: {
       text: getGeminiTextModel_(),
       vision: getGeminiVisionModel_(),

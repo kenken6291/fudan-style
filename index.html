@@ -456,6 +456,12 @@
         </div>
       </div>
 
+      <div class="mb-6">
+        <label for="modelSelect" class="text-sm serif block mb-1">提案に使うAIモデル</label>
+        <select id="modelSelect" class="w-full px-3 py-2 text-sm"></select>
+        <p class="text-xs mt-1" style="color:#8A8271">選んだモデルが使えない時は、汎用の最新モデルに自動で切り替わります（クローゼット写真の読み取りにも使います）</p>
+      </div>
+
       <button id="generateBtn" class="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2">
         <span id="generateBtnText">コーディネートを提案してもらう</span>
       </button>
@@ -705,6 +711,13 @@ if (!API_URL) {
   alert('config.js が読み込めないか、API_URL が設定されていません。');
 }
 
+// Geminiモデル選択（空文字＝自動：汎用の最新）
+const GEMINI_MODEL_OPTIONS = Array.isArray(CONFIG.GEMINI_MODEL_OPTIONS) && CONFIG.GEMINI_MODEL_OPTIONS.length
+  ? CONFIG.GEMINI_MODEL_OPTIONS
+  : [{ value: '', label: '自動モード（汎用の最新）' }];
+const MODEL_KEY = 'stylistai_gemini_model';
+let GEMINI_MODEL = CONFIG.GEMINI_MODEL || '';
+
 const BRAND_OPTIONS = [
   'ユニクロ中心', '無印良品中心', 'GU', 'ワークマン', 'ZARA', 'H&M',
   'GLOBAL WORK', 'Mac-House', 'coen', 'L.L.Bean', 'Belluna', 'Right-on', 'COMME CA ISM', 'DoCLASSE',
@@ -806,6 +819,51 @@ function initVersionInfo() {
   });
 }
 
+// ============================================================
+// AIモデル選択
+// ============================================================
+const usedModelShown = { verTextModel: false, verVisionModel: false };
+
+function modelLabel(value) {
+  const opt = GEMINI_MODEL_OPTIONS.find((o) => o.value === value);
+  return opt ? opt.label + (value ? '（' + value + '）' : '') : (value || '自動モード（汎用の最新）');
+}
+
+function showUsedModel(elId, res) {
+  if (!res || !res.model) return;
+  usedModelShown[elId] = true;
+  document.getElementById(elId).textContent = res.fallback
+    ? res.model + '（' + res.requestedModel + ' が使えなかったため自動で切替）'
+    : res.model;
+}
+
+function setupModelPicker() {
+  let saved = null;
+  try { saved = localStorage.getItem(MODEL_KEY); } catch (e) { /* ignore */ }
+  if (saved !== null && GEMINI_MODEL_OPTIONS.some((o) => o.value === saved)) GEMINI_MODEL = saved;
+  if (!GEMINI_MODEL_OPTIONS.some((o) => o.value === GEMINI_MODEL)) GEMINI_MODEL = '';
+
+  const sel = document.getElementById('modelSelect');
+  sel.innerHTML = '';
+  GEMINI_MODEL_OPTIONS.forEach((o) => {
+    const opt = document.createElement('option');
+    opt.value = o.value;
+    opt.textContent = o.label;
+    sel.appendChild(opt);
+  });
+  sel.value = GEMINI_MODEL;
+  sel.addEventListener('change', () => {
+    GEMINI_MODEL = sel.value;
+    try { localStorage.setItem(MODEL_KEY, GEMINI_MODEL); } catch (e) { /* ignore */ }
+    usedModelShown.verTextModel = false;
+    usedModelShown.verVisionModel = false;
+    document.getElementById('verTextModel').textContent = modelLabel(GEMINI_MODEL);
+    document.getElementById('verVisionModel').textContent = modelLabel(GEMINI_MODEL);
+  });
+  document.getElementById('verTextModel').textContent = modelLabel(GEMINI_MODEL);
+  document.getElementById('verVisionModel').textContent = modelLabel(GEMINI_MODEL);
+}
+
 async function loadApiVersion() {
   const apiEl = document.getElementById('verApi');
   const tryEl = document.getElementById('verTryOn');
@@ -815,8 +873,12 @@ async function loadApiVersion() {
       versionLoaded = true;
       apiEl.textContent = 'v' + res.apiVersion + (res.releaseDate ? '（' + res.releaseDate + '）' : '');
       const m = res.models || {};
-      document.getElementById('verTextModel').textContent = m.text || '-';
-      document.getElementById('verVisionModel').textContent = m.vision || '-';
+      if (!usedModelShown.verTextModel) {
+        document.getElementById('verTextModel').textContent = GEMINI_MODEL ? modelLabel(GEMINI_MODEL) : '自動（' + (res.defaultModel || m.text || '-') + '）';
+      }
+      if (!usedModelShown.verVisionModel) {
+        document.getElementById('verVisionModel').textContent = GEMINI_MODEL ? modelLabel(GEMINI_MODEL) : '自動（' + (res.defaultModel || m.vision || '-') + '）';
+      }
       tryEl.textContent = (m.image || res.geminiImageModel || '-') + (res.lightxEnabled ? ' / LightX' : '');
       document.getElementById('verApiVersions').textContent =
         'Gemini ' + (m.geminiApiVersion || '-') + ' / LightX ' + (m.lightxApiVersion || '-');
@@ -851,6 +913,7 @@ function init() {
   bindMainTabs();
   document.getElementById('logoutBtn').addEventListener('click', logout);
   document.getElementById('generateBtn').addEventListener('click', generateProposal);
+  setupModelPicker();
   bindModeCards();
   renderBudgetPresets();
   initWardrobeForm();
@@ -1252,15 +1315,21 @@ async function generateProposal() {
     mode: state.mode,
     budgetMin: state.mode === 'owned' ? '' : budgetMin,
     budgetMax: state.mode === 'owned' ? '' : budgetMax,
-    wardrobeIds: state.mode === 'new' ? [] : Array.from(state.pickedWardrobe)
+    wardrobeIds: state.mode === 'new' ? [] : Array.from(state.pickedWardrobe),
+    model: GEMINI_MODEL
   });
 
   btn.disabled = false;
   btnText.textContent = 'コーディネートを提案してもらう';
 
   if (res.success) {
+    showUsedModel('verTextModel', res);
     const resultArea = document.getElementById('resultArea');
     renderProposal(resultArea, res.proposal);
+    if (res.fallback) {
+      resultArea.insertAdjacentHTML('afterbegin',
+        `<p class="text-xs mb-3" style="color:#8A8271">※選んだモデル（${escapeHtml(res.requestedModel)}）が使えなかったため、${escapeHtml(res.model)} で提案しました。</p>`);
+    }
     attachTryOnSection(resultArea, res.historyId, '');
   } else {
     errEl.textContent = res.error || '提案の生成に失敗しました。';
@@ -1626,7 +1695,8 @@ async function scanWardrobePhoto(file) {
       <p class="text-sm" style="color:#8A8271"><span class="spinner inline-block align-middle mr-1"></span>AIが服を読み取り中…</p>
     </div>`;
 
-  const res = await callApi('analyzeWardrobePhoto', { token: state.token, imageBase64: base64, mimeType: 'image/jpeg' });
+  const res = await callApi('analyzeWardrobePhoto', { token: state.token, imageBase64: base64, mimeType: 'image/jpeg', model: GEMINI_MODEL });
+  if (res.success) showUsedModel('verVisionModel', res);
   setPhotoButtonsDisabled(false);
 
   if (!res.success) {
