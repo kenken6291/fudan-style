@@ -169,8 +169,62 @@
   .cand-grid{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-top:.5rem; }
   .divider-text{ display:flex; align-items:center; gap:.75rem; font-size:.7rem; color:#8A8271; margin:1.25rem 0; }
   .divider-text::before, .divider-text::after{ content:''; flex:1; border-top:1px solid var(--line); }
-  .img-modal{ position:fixed; inset:0; background:rgba(43,43,38,.8); display:flex; align-items:center; justify-content:center; z-index:50; padding:1.5rem; }
-  .img-modal img{ max-height:85vh; max-width:100%; border-radius:.5rem; }
+  /* 服チェック */
+  .oc-preview-wrap{ margin-top:.9rem; display:flex; align-items:flex-end; gap:.8rem; }
+  .oc-preview{ width:120px; aspect-ratio:3/4; object-fit:cover; border-radius:.5rem; border:1px solid var(--line); background:var(--paper); }
+  .oc-card{ border:1px solid var(--line); border-radius:.6rem; background:var(--paper-soft); padding:1rem; margin-bottom:1rem; animation:fadein .3s ease; }
+  .oc-head{ display:grid; grid-template-columns:110px 1fr; gap:1rem; align-items:start; }
+  @media (max-width:420px){ .oc-head{ grid-template-columns:90px 1fr; } }
+  .oc-head img{ width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:.5rem; border:1px solid var(--line); }
+  .oc-score{ font-family:'Shippori Mincho', serif; font-size:2.4rem; line-height:1; color:var(--olive-deep); }
+  .oc-score small{ font-size:.85rem; margin-left:.15rem; color:#8A8271; }
+  .oc-headline{ font-family:'Shippori Mincho', serif; font-size:1rem; margin-top:.35rem; }
+  .oc-tags{ display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.5rem; }
+  .oc-tag{ font-size:.68rem; padding:.1rem .5rem; border-radius:9999px; border:1px solid var(--olive); color:var(--olive-deep); background:#E5E7D6; }
+  .oc-sec{ font-family:'Shippori Mincho', serif; font-size:.9rem; color:var(--olive-deep); margin:1.1rem 0 .45rem; }
+  .oc-aspect{ display:grid; grid-template-columns:9rem 1fr; gap:.2rem .6rem; font-size:.78rem; padding:.35rem 0; border-bottom:1px dashed var(--line); }
+  .oc-aspect:last-child{ border-bottom:none; }
+  .oc-bar{ height:.45rem; border-radius:9999px; background:var(--paper); overflow:hidden; margin-top:.35rem; border:1px solid var(--line); }
+  .oc-bar span{ display:block; height:100%; background:var(--olive); }
+  .oc-aspect .cmt{ grid-column:1 / -1; color:#5A543F; font-size:.76rem; }
+  .oc-list{ font-size:.82rem; color:#3A372E; padding-left:1.1rem; list-style:disc; }
+  .oc-list li{ margin:.2rem 0; }
+  .oc-imp{ display:flex; gap:.7rem; padding:.7rem; border:1px solid var(--line); border-radius:.5rem; background:#fff; margin-bottom:.5rem; }
+  .oc-imp .num{ flex-shrink:0; width:1.6rem; height:1.6rem; border-radius:9999px; background:var(--olive-deep); color:var(--paper-soft); font-size:.78rem; display:flex; align-items:center; justify-content:center; }
+  .oc-imp .ttl{ font-size:.88rem; font-weight:600; }
+  .oc-imp .typ{ font-size:.65rem; padding:.05rem .45rem; border-radius:9999px; margin-left:.35rem; vertical-align:middle; border:1px solid var(--line); color:#5A543F; background:var(--paper); font-weight:400; }
+  .oc-imp .typ.buy{ border-color:var(--clay); color:var(--clay); background:#F6E6DC; }
+  .oc-imp .typ.swap{ border-color:var(--olive); color:var(--olive-deep); background:#E5E7D6; }
+  .oc-imp .dtl{ font-size:.8rem; margin-top:.25rem; color:#3A372E; }
+  .oc-imp .rsn{ font-size:.74rem; margin-top:.2rem; color:#8A8271; }
+  .oc-imp .ref{ display:flex; align-items:center; gap:.5rem; margin-top:.45rem; font-size:.76rem; color:var(--olive-deep); }
+  .oc-imp .ref img{ width:36px; height:36px; object-fit:cover; border-radius:.3rem; border:1px solid var(--line); }
+  .oc-scene{ font-size:.8rem; padding:.6rem .75rem; border-left:3px solid var(--olive); background:#fff; border-radius:.3rem; color:#3A372E; }
+  .oc-det{ display:flex; align-items:center; justify-content:space-between; gap:.5rem; font-size:.8rem; padding:.4rem 0; border-bottom:1px dashed var(--line); }
+  .oc-det:last-child{ border-bottom:none; }
+  .oc-det button{ font-size:.72rem; flex-shrink:0; padding:.25rem .6rem; }
+  .oc-actions{ display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
+  .oc-actions button{ font-size:.75rem; padding:.45rem .8rem; }
+  .oc-hist{ display:flex; align-items:center; gap:.75rem; padding:.6rem .2rem; border-bottom:1px solid var(--line); cursor:pointer; }
+  .oc-hist img{ width:48px; height:64px; object-fit:cover; border-radius:.35rem; border:1px solid var(--line); flex-shrink:0; }
+  .oc-hist .sc{ font-family:'Shippori Mincho', serif; font-size:1.3rem; color:var(--olive-deep); flex-shrink:0; min-width:3.2rem; text-align:right; }
+  .oc-hist .meta{ font-size:.7rem; color:#8A8271; }
+  .oc-hist .hl{ font-size:.82rem; margin-top:.1rem; }
+  /* 写真ビューア（拡大表示・保存） */
+  .img-modal{ position:fixed; inset:0; background:rgba(30,30,26,.92); z-index:60; display:flex; flex-direction:column; }
+  .img-modal .iv-stage{ flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; padding:3.2rem .75rem .75rem; -webkit-overflow-scrolling:touch; }
+  .img-modal .iv-stage img{ max-height:calc(100vh - 8.5rem); max-width:100%; width:auto; height:auto; border-radius:.5rem; cursor:zoom-in; transition:opacity .2s; background:#fff; }
+  .img-modal.zoomed .iv-stage{ align-items:flex-start; justify-content:flex-start; }
+  .img-modal.zoomed .iv-stage img{ max-height:none; max-width:none; width:200%; border-radius:0; cursor:zoom-out; margin:auto; }
+  .img-modal .iv-top{ position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:.6rem .8rem; color:#F4EFE4; font-size:.8rem; z-index:2; }
+  .img-modal .iv-close{ width:2.4rem; height:2.4rem; border-radius:9999px; background:rgba(255,255,255,.15); color:#fff; font-size:1.3rem; line-height:1; }
+  .img-modal .iv-bar{ display:flex; gap:.5rem; justify-content:center; flex-wrap:wrap; padding:.6rem .75rem calc(.8rem + env(safe-area-inset-bottom)); }
+  .img-modal .iv-btn{ background:rgba(255,255,255,.15); color:#fff; border-radius:9999px; padding:.55rem 1rem; font-size:.8rem; }
+  .img-modal .iv-btn.primary{ background:var(--olive-deep, #5A6B3A); }
+  .img-modal .iv-btn:disabled{ opacity:.5; }
+  .img-modal .iv-nav{ position:absolute; top:50%; transform:translateY(-50%); width:2.6rem; height:2.6rem; border-radius:9999px; background:rgba(255,255,255,.18); color:#fff; font-size:1.4rem; z-index:2; }
+  .img-modal .iv-prev{ left:.5rem; } .img-modal .iv-next{ right:.5rem; }
+  img.zoomable{ cursor:zoom-in; }
   /* --- 共有（指定会員への公開） --- */
   .sub-tabs{ display:flex; gap:.5rem; margin-bottom:1.25rem; }
   .sub-tab{ flex:1; padding:.55rem .5rem; font-size:.8rem; border:1px solid var(--line); border-radius:.5rem; background:var(--paper-soft); color:#8A8271; }
@@ -348,6 +402,7 @@
   <section id="mainApp" class="hidden mt-8">
     <div class="main-tabs flex gap-6 border-b mb-8" style="border-color:var(--line)">
       <button class="tab-btn active pb-3 text-sm" data-maintab="consult" id="tabConsult">診断する</button>
+      <button class="tab-btn pb-3 text-sm" data-maintab="outfit" id="tabOutfit">服チェック</button>
       <button class="tab-btn pb-3 text-sm" data-maintab="wardrobe" id="tabWardrobe">クローゼット</button>
       <button class="tab-btn pb-3 text-sm" data-maintab="history" id="tabHistory">履歴</button>
       <button class="tab-btn pb-3 text-sm" data-maintab="photos" id="tabPhotos">マイフォト</button>
@@ -524,6 +579,63 @@
         <p id="wdCount" class="text-xs" style="color:#8A8271"></p>
       </div>
       <div id="wardrobeList"></div>
+    </div>
+
+    <!-- --- 服チェック（今着ている服の評価・改善提案） --- -->
+    <div id="outfitView" class="hidden">
+      <p class="text-sm mb-5" style="color:#5A543F">今着ている服を撮ると、AIスタイリストが評価して、すぐできる改善ポイントを教えてくれます。鏡越しの全身写真がおすすめです。</p>
+
+      <div class="card-line rounded-lg p-4 mb-6" style="background:var(--paper-soft)">
+        <p class="serif text-base mb-3">今日の服を登録する</p>
+        <div class="photo-actions">
+          <button type="button" id="ocCameraBtn" class="btn-outline rounded py-2.5 text-sm">📷 カメラで撮る</button>
+          <button type="button" id="ocPickBtn" class="btn-outline rounded py-2.5 text-sm">🖼 写真を選ぶ</button>
+        </div>
+        <input type="file" accept="image/*" capture="user" id="ocCameraInput" class="hidden">
+        <input type="file" accept="image/*" id="ocPickInput" class="hidden">
+        <div id="ocPreview" class="hidden oc-preview-wrap">
+          <img id="ocPreviewImg" class="oc-preview" alt="今日の服">
+          <button type="button" id="ocClearBtn" class="text-xs underline" style="color:#8A8271">写真を取り消す</button>
+        </div>
+
+        <div class="form-row2 mt-4 mb-3">
+          <div>
+            <label class="text-xs" style="color:#8A8271">今日の場面（任意）</label>
+            <select id="ocScene" class="w-full px-3 py-2 mt-1 text-sm">
+              <option value="">普段使い・特になし</option>
+              <option>仕事・オフィス</option>
+              <option>買い物・お出かけ</option>
+              <option>デート・食事</option>
+              <option>友人と会う</option>
+              <option>旅行</option>
+              <option>アウトドア・散歩</option>
+              <option>冠婚葬祭・きちんとした場</option>
+              <option>学校行事・地域の集まり</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs" style="color:#8A8271">季節・天気（任意）</label>
+            <input type="text" id="ocSeason" placeholder="例：晩秋・晴れ・15℃" class="w-full px-3 py-2 mt-1 text-sm">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="text-xs" style="color:#8A8271">気になっていること（任意）</label>
+          <div class="relative mt-1">
+            <input type="text" id="ocConcern" placeholder="例：地味に見える？ ズボンの丈が気になる" class="w-full px-3 py-2 pr-11 text-sm">
+            <button type="button" class="mic-btn absolute right-2 top-1/2 -translate-y-1/2" data-target="ocConcern" title="音声入力">🎤</button>
+          </div>
+        </div>
+        <p id="ocError" class="text-xs hidden mb-2" style="color:var(--clay)"></p>
+        <button id="ocAnalyzeBtn" type="button" class="btn-primary w-full py-2.5 text-sm" disabled>AIに評価してもらう</button>
+      </div>
+
+      <div id="ocResult"></div>
+
+      <div class="flex items-center justify-between mt-8">
+        <p class="serif text-base">これまでの服チェック</p>
+        <p id="ocCount" class="text-xs" style="color:#8A8271"></p>
+      </div>
+      <div id="ocHistoryList" class="mt-2"></div>
     </div>
 
     <!-- --- 履歴 --- -->
@@ -911,6 +1023,7 @@ function init() {
   bindAuthTabs();
   bindAuthForms();
   bindMainTabs();
+  bindOutfitCheck();
   document.getElementById('logoutBtn').addEventListener('click', logout);
   document.getElementById('generateBtn').addEventListener('click', generateProposal);
   setupModelPicker();
@@ -1165,6 +1278,9 @@ async function logout() {
   state.wardrobe = [];
   state.wardrobeLoaded = false;
   state.pickedWardrobe = new Set();
+  outfitState.checks = [];
+  outfitState.loaded = false;
+  document.getElementById('ocResult').innerHTML = '';
   showAuthScreen();
 }
 
@@ -1176,6 +1292,10 @@ function bindMainTabs() {
   document.getElementById('tabHistory').addEventListener('click', () => {
     switchMainTab('history');
     loadHistory();
+  });
+  document.getElementById('tabOutfit').addEventListener('click', () => {
+    switchMainTab('outfit');
+    loadOutfitChecks();
   });
   document.getElementById('tabWardrobe').addEventListener('click', () => {
     switchMainTab('wardrobe');
@@ -1199,6 +1319,8 @@ function switchMainTab(tab) {
   document.getElementById('tabConsult').classList.toggle('active', tab === 'consult');
   document.getElementById('tabHistory').classList.toggle('active', tab === 'history');
   document.getElementById('tabWardrobe').classList.toggle('active', tab === 'wardrobe');
+  document.getElementById('tabOutfit').classList.toggle('active', tab === 'outfit');
+  document.getElementById('outfitView').classList.toggle('hidden', tab !== 'outfit');
   document.getElementById('tabPhotos').classList.toggle('active', tab === 'photos');
   document.getElementById('tabProfile').classList.toggle('active', tab === 'profile');
   document.getElementById('tabShare').classList.toggle('active', tab === 'share');
@@ -1580,8 +1702,6 @@ function renderWardrobeList() {
       `;
       row.querySelector('.closet-del').addEventListener('click', () => deleteWardrobeItem(w, row));
       row.querySelector('.closet-edit').addEventListener('click', () => openWardrobeEditor(w, row));
-      const thumb = row.querySelector('.closet-thumb');
-      if (thumb) thumb.addEventListener('click', () => openImageModal(w.photoUrl));
       listEl.appendChild(row);
     });
   });
@@ -1793,13 +1913,395 @@ async function registerCandidate(card, photoUrl) {
   }
 }
 
-function openImageModal(url) {
+// ============================================================
+// 服チェック：今着ている服の写真 → AI評価・改善提案
+// ============================================================
+const outfitState = { base64: '', checks: [], loaded: false, busy: false };
+const OC_TYPE_LABELS = { quick: '今すぐできる', swap: '手持ちと入れ替え', buy: '買い足し' };
+
+function bindOutfitCheck() {
+  const camIn = document.getElementById('ocCameraInput');
+  const pickIn = document.getElementById('ocPickInput');
+  document.getElementById('ocCameraBtn').addEventListener('click', () => camIn.click());
+  document.getElementById('ocPickBtn').addEventListener('click', () => pickIn.click());
+  [camIn, pickIn].forEach((input) => {
+    input.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) setOutfitPhoto(e.target.files[0]);
+      e.target.value = '';
+    });
+  });
+  document.getElementById('ocClearBtn').addEventListener('click', clearOutfitPhoto);
+  document.getElementById('ocAnalyzeBtn').addEventListener('click', analyzeOutfit);
+}
+
+async function setOutfitPhoto(file) {
+  const errEl = document.getElementById('ocError');
+  errEl.classList.add('hidden');
+  try {
+    outfitState.base64 = await resizeImageToBase64(file, 1280);
+  } catch (e) {
+    errEl.textContent = '画像を読み込めませんでした。別の写真でお試しください。';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  document.getElementById('ocPreviewImg').src = 'data:image/jpeg;base64,' + outfitState.base64;
+  document.getElementById('ocPreview').classList.remove('hidden');
+  document.getElementById('ocAnalyzeBtn').disabled = false;
+}
+
+function clearOutfitPhoto() {
+  outfitState.base64 = '';
+  document.getElementById('ocPreview').classList.add('hidden');
+  document.getElementById('ocPreviewImg').removeAttribute('src');
+  document.getElementById('ocAnalyzeBtn').disabled = true;
+}
+
+async function analyzeOutfit() {
+  if (!outfitState.base64 || outfitState.busy) return;
+  const errEl = document.getElementById('ocError');
+  const btn = document.getElementById('ocAnalyzeBtn');
+  const resultEl = document.getElementById('ocResult');
+  errEl.classList.add('hidden');
+  outfitState.busy = true;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner inline-block align-middle mr-1"></span>AIスタイリストが評価中…（20秒ほど）';
+
+  const res = await callApi('analyzeOutfit', {
+    token: state.token,
+    imageBase64: outfitState.base64,
+    mimeType: 'image/jpeg',
+    scene: document.getElementById('ocScene').value,
+    season: document.getElementById('ocSeason').value.trim(),
+    concern: document.getElementById('ocConcern').value.trim(),
+    model: GEMINI_MODEL
+  });
+  outfitState.busy = false;
+  btn.textContent = 'AIに評価してもらう';
+
+  if (!res.success) {
+    btn.disabled = false;
+    errEl.textContent = res.error || '評価に失敗しました。';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  showUsedModel('verVisionModel', res);
+  clearOutfitPhoto();
+  document.getElementById('ocConcern').value = '';
+  outfitState.checks.unshift(res.check);
+  renderOutfitHistory();
+  renderOutfitResult(resultEl, res.check);
+  resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderOutfitResult(el, c) {
+  const r = c.result || {};
+  const date = new Date(c.createdAt).toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const tags = (r.style_tags || []).map((t) => `<span class="oc-tag">${escapeHtml(t)}</span>`).join('');
+  const aspects = (r.aspects || []).map((a) => `
+    <div class="oc-aspect">
+      <span>${escapeHtml(a.name)}</span>
+      <span>${'★'.repeat(a.score)}<span style="color:#D8D0BE">${'★'.repeat(5 - a.score)}</span>
+        <div class="oc-bar"><span style="width:${a.score * 20}%"></span></div></span>
+      <span class="cmt">${escapeHtml(a.comment)}</span>
+    </div>`).join('');
+  const goods = (r.good_points || []).map((g) => `<li>${escapeHtml(g)}</li>`).join('');
+  const imps = (r.improvements || []).map((im, i) => {
+    let ref = '';
+    if (im.type === 'swap' && im.wardrobe_item) {
+      const w = im.wardrobe_item;
+      ref = `<div class="ref">${w.photoUrl ? `<img src="${escapeHtml(w.photoUrl)}" alt="">` : '👕'}クローゼットの「${escapeHtml([w.color, w.name].filter(Boolean).join(' '))}」</div>`;
+    } else if (im.type === 'buy' && im.item_name) {
+      ref = `<div class="ref">🛍 ${escapeHtml(im.brand ? im.brand + '：' : '')}${escapeHtml(im.item_name)}${im.price ? ' ／ 約' + formatYen(im.price) : ''}</div>`;
+    }
+    return `
+      <div class="oc-imp">
+        <span class="num">${i + 1}</span>
+        <div class="grow" style="flex:1">
+          <p class="ttl">${escapeHtml(im.title)}<span class="typ ${im.type}">${OC_TYPE_LABELS[im.type] || ''}</span></p>
+          ${im.detail ? `<p class="dtl">${escapeHtml(im.detail)}</p>` : ''}
+          ${im.reason ? `<p class="rsn">→ ${escapeHtml(im.reason)}</p>` : ''}
+          ${ref}
+        </div>
+      </div>`;
+  }).join('');
+  const dets = (r.detected_items || []).map((it, i) => `
+    <div class="oc-det">
+      <span>${escapeHtml(it.category)}：${escapeHtml([it.color, it.name].filter(Boolean).join(' '))}</span>
+      <button type="button" class="btn-outline rounded oc-det-add" data-idx="${i}">クローゼットに追加</button>
+    </div>`).join('');
+
+  el.innerHTML = `
+    <div class="oc-card">
+      <div class="oc-head">
+        <img src="${escapeHtml(c.photoUrl)}" alt="評価した服">
+        <div>
+          <p class="text-xs" style="color:#8A8271">${escapeHtml(date)}${c.scene ? ' ・ ' + escapeHtml(c.scene) : ''}</p>
+          <p class="oc-score mt-1">${r.total_score}<small>点</small></p>
+          ${r.headline ? `<p class="oc-headline">${escapeHtml(r.headline)}</p>` : ''}
+          ${tags ? `<div class="oc-tags">${tags}</div>` : ''}
+        </div>
+      </div>
+      ${c.concern ? `<p class="text-xs mt-3" style="color:#8A8271">気になること：${escapeHtml(c.concern)}</p>` : ''}
+      ${r.summary ? `<p class="text-sm mt-3" style="color:#3A372E; line-height:1.8">${escapeHtml(r.summary)}</p>` : ''}
+      ${aspects ? `<p class="oc-sec">項目別の評価</p>${aspects}` : ''}
+      ${goods ? `<p class="oc-sec">👍 良いところ</p><ul class="oc-list">${goods}</ul>` : ''}
+      ${imps ? `<p class="oc-sec">✨ 改善の提案（おすすめ順）</p>${imps}` : ''}
+      ${r.scene_advice ? `<p class="oc-sec">今日の場面に向けて</p><p class="oc-scene">${escapeHtml(r.scene_advice)}</p>` : ''}
+      ${dets ? `<p class="oc-sec">写真から読み取った服</p>${dets}` : ''}
+      <div class="oc-actions">
+        <button type="button" class="btn-outline rounded oc-close">閉じる</button>
+        <button type="button" class="btn-outline rounded oc-del" style="border-color:var(--clay); color:var(--clay)">この記録を削除</button>
+      </div>
+    </div>`;
+
+  el.querySelector('.oc-close').addEventListener('click', () => { el.innerHTML = ''; });
+  el.querySelector('.oc-del').addEventListener('click', () => deleteOutfitCheck(c.checkId, el));
+  el.querySelectorAll('.oc-det-add').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const it = r.detected_items[Number(b.dataset.idx)];
+      b.disabled = true;
+      b.textContent = '登録中…';
+      const res = await callApi('addWardrobeItem', {
+        token: state.token, category: it.category, color: it.color, name: it.name,
+        brand: '', memo: it.memo || '', photoUrl: c.photoUrl
+      });
+      if (res.success) {
+        b.textContent = '✓ 登録済み';
+        if (state.wardrobe && res.item) state.wardrobe.push(res.item);
+      } else {
+        b.disabled = false;
+        b.textContent = 'クローゼットに追加';
+        alert(res.error || '登録に失敗しました。');
+      }
+    });
+  });
+}
+
+async function loadOutfitChecks(force) {
+  if (outfitState.loaded && !force) { renderOutfitHistory(); return; }
+  const listEl = document.getElementById('ocHistoryList');
+  listEl.innerHTML = '<p class="text-sm" style="color:#8A8271"><span class="spinner inline-block align-middle mr-1"></span>読み込み中…</p>';
+  const res = await callApi('getOutfitChecks', { token: state.token });
+  if (!res.success) {
+    listEl.innerHTML = `<p class="msg-err">${escapeHtml(res.error || '読み込みに失敗しました。')}</p>`;
+    return;
+  }
+  outfitState.checks = res.checks || [];
+  outfitState.loaded = true;
+  renderOutfitHistory();
+}
+
+function renderOutfitHistory() {
+  const listEl = document.getElementById('ocHistoryList');
+  const countEl = document.getElementById('ocCount');
+  const list = outfitState.checks;
+  if (!list.length) {
+    countEl.textContent = '';
+    listEl.innerHTML = '<p class="text-sm" style="color:#8A8271">まだ記録がありません。今日の服を撮ってみましょう。</p>';
+    return;
+  }
+  const avg = Math.round(list.reduce((s, c) => s + (c.score || 0), 0) / list.length);
+  countEl.textContent = `${list.length}件 ・ 平均 ${avg}点`;
+  listEl.innerHTML = '';
+  list.forEach((c) => {
+    const r = c.result || {};
+    const row = document.createElement('div');
+    row.className = 'oc-hist';
+    row.innerHTML = `
+      ${c.photoUrl ? `<img src="${escapeHtml(c.photoUrl)}" alt="" loading="lazy">` : ''}
+      <div style="flex:1; min-width:0">
+        <p class="meta">${escapeHtml(new Date(c.createdAt).toLocaleDateString('ja-JP'))}${c.scene ? ' ・ ' + escapeHtml(c.scene) : ''}</p>
+        <p class="hl">${escapeHtml(r.headline || r.summary || '')}</p>
+      </div>
+      <span class="sc">${c.score}<small style="font-size:.7rem">点</small></span>`;
+    row.addEventListener('click', () => {
+      const resultEl = document.getElementById('ocResult');
+      renderOutfitResult(resultEl, c);
+      resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    listEl.appendChild(row);
+  });
+}
+
+async function deleteOutfitCheck(checkId, resultEl) {
+  if (!confirm('この服チェックの記録と写真を削除しますか？')) return;
+  const res = await callApi('deleteOutfitCheck', { token: state.token, checkId });
+  if (!res.success) {
+    alert(res.error || '削除に失敗しました。');
+    return;
+  }
+  outfitState.checks = outfitState.checks.filter((c) => c.checkId !== checkId);
+  if (resultEl) resultEl.innerHTML = '';
+  renderOutfitHistory();
+}
+
+// ============================================================
+// 写真ビューア：どの写真もタップで拡大表示・保存（書き出し）
+//   ・画像タップ → 全画面で拡大（もう一度タップで2倍ズーム）
+//   ・同じ画面の写真は ‹ › / 左右スワイプ / ←→キー で切り替え
+//   ・「保存」で端末へ書き出し（スマホは共有メニュー→「画像を保存」）
+// ============================================================
+function ivSizedUrl(url, size) {
+  // Googleドライブ(lh3)の画像は大きいサイズで取り直す（s0 = 元サイズ）
+  if (typeof url === 'string' && url.indexOf('https://lh3.googleusercontent.com/') === 0) {
+    return url.replace(/=s\d+(-[a-z0-9-]+)?$/i, '') + '=' + size;
+  }
+  return url;
+}
+
+function ivIsZoomable(img) {
+  if (!img || img.tagName !== 'IMG') return false;
+  if (img.closest('.img-modal') || img.dataset.nozoom !== undefined) return false;
+  const src = img.currentSrc || img.src || '';
+  return !!src && img.getClientRects().length > 0;
+}
+
+function ivCollectGallery(img) {
+  // 同じ画面（○○View）内の拡大できる写真をまとめて切り替え可能にする
+  const scope = img.closest('[id$="View"]') || img.closest('section') || document.body;
+  const list = Array.from(scope.querySelectorAll('img')).filter(ivIsZoomable);
+  return list.length ? list : [img];
+}
+
+function openImageModal(url, gallery, startIndex) {
+  const existing = document.querySelector('.img-modal');
+  if (existing) existing.remove();
+
+  const items = (gallery && gallery.length) ? gallery : [{ src: url, alt: '' }];
+  let index = Math.max(0, Math.min(startIndex || 0, items.length - 1));
+
   const modal = document.createElement('div');
   modal.className = 'img-modal';
-  modal.innerHTML = `<img src="${escapeHtml(url)}" alt="">`;
-  modal.addEventListener('click', () => modal.remove());
+  modal.setAttribute('role', 'dialog');
+  modal.innerHTML = `
+    <div class="iv-top">
+      <span class="iv-count"></span>
+      <button type="button" class="iv-close" aria-label="閉じる">×</button>
+    </div>
+    <div class="iv-stage"><img alt=""></div>
+    ${items.length > 1 ? '<button type="button" class="iv-nav iv-prev" aria-label="前の写真">‹</button><button type="button" class="iv-nav iv-next" aria-label="次の写真">›</button>' : ''}
+    <div class="iv-bar">
+      <button type="button" class="iv-btn iv-zoom">🔍 拡大</button>
+      <button type="button" class="iv-btn primary iv-save">⬇ 保存（書き出し）</button>
+      <button type="button" class="iv-btn iv-open">別タブで開く</button>
+    </div>`;
   document.body.appendChild(modal);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+
+  const imgEl = modal.querySelector('.iv-stage img');
+  const countEl = modal.querySelector('.iv-count');
+  const zoomBtn = modal.querySelector('.iv-zoom');
+
+  function setZoom(on) {
+    modal.classList.toggle('zoomed', on);
+    zoomBtn.textContent = on ? '🔍 元に戻す' : '🔍 拡大';
+  }
+  function show(i) {
+    index = (i + items.length) % items.length;
+    const it = items[index];
+    setZoom(false);
+    imgEl.style.opacity = '.35';
+    imgEl.onload = () => { imgEl.style.opacity = '1'; };
+    imgEl.onerror = () => {
+      // 大きいサイズが取れなければ元のURLで表示
+      if (imgEl.src !== it.src) imgEl.src = it.src; else imgEl.style.opacity = '1';
+    };
+    imgEl.src = ivSizedUrl(it.src, 's2048');
+    imgEl.alt = it.alt || '';
+    countEl.textContent = items.length > 1 ? `${index + 1} / ${items.length}` : (it.alt || '');
+  }
+  function close() {
+    document.removeEventListener('keydown', onKey);
+    document.body.style.overflow = prevOverflow;
+    modal.remove();
+  }
+  function onKey(e) {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowLeft' && items.length > 1) show(index - 1);
+    else if (e.key === 'ArrowRight' && items.length > 1) show(index + 1);
+  }
+
+  modal.querySelector('.iv-close').addEventListener('click', close);
+  modal.querySelector('.iv-stage').addEventListener('click', (e) => { if (e.target === e.currentTarget) close(); });
+  imgEl.addEventListener('click', (e) => { e.stopPropagation(); setZoom(!modal.classList.contains('zoomed')); });
+  zoomBtn.addEventListener('click', () => setZoom(!modal.classList.contains('zoomed')));
+  modal.querySelector('.iv-open').addEventListener('click', () => window.open(ivSizedUrl(items[index].src, 's0'), '_blank'));
+  modal.querySelector('.iv-save').addEventListener('click', (e) => saveImageToDevice(items[index].src, e.currentTarget));
+  if (items.length > 1) {
+    modal.querySelector('.iv-prev').addEventListener('click', () => show(index - 1));
+    modal.querySelector('.iv-next').addEventListener('click', () => show(index + 1));
+    let sx = null, sy = 0;
+    modal.addEventListener('touchstart', (e) => {
+      if (modal.classList.contains('zoomed') || e.touches.length !== 1) { sx = null; return; }
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    }, { passive: true });
+    modal.addEventListener('touchend', (e) => {
+      if (sx === null) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(index + (dx < 0 ? 1 : -1));
+      sx = null;
+    });
+  }
+  document.addEventListener('keydown', onKey);
+  show(index);
 }
+
+async function saveImageToDevice(src, btn) {
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+  const original = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '準備中…'; }
+  try {
+    let blob;
+    if (src.indexOf('data:') === 0) {
+      blob = await (await fetch(src)).blob();
+    } else {
+      const res = await fetch(ivSizedUrl(src, 's0'), { mode: 'cors', credentials: 'omit' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      blob = await res.blob();
+    }
+    const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').split('+')[0];
+    const fileName = `FUDAN_${stamp}.${ext}`;
+    const file = new File([blob], fileName, { type: blob.type || 'image/jpeg' });
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    // スマホ：共有メニューから「画像を保存」で写真アプリへ
+    if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'FUDAN,' }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    // PC：ファイルとしてダウンロード
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  } catch (err) {
+    // 直接保存できない時は新しいタブで開く（長押し／右クリックで保存）
+    window.open(ivSizedUrl(src, 's0'), '_blank');
+    alert('新しいタブで画像を開きました。\nスマホは画像を長押し、PCは右クリック →「画像を保存」で保存してください。');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = original; }
+  }
+}
+
+// 画面内のすべての写真をタップで拡大できるようにする（後から追加された写真も対象）
+document.addEventListener('click', (e) => {
+  const img = e.target && e.target.closest ? e.target.closest('img') : null;
+  if (!ivIsZoomable(img)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const list = ivCollectGallery(img);
+  const gallery = list.map((el) => ({ src: el.currentSrc || el.src, alt: el.alt || '' }));
+  openImageModal(img.currentSrc || img.src, gallery, Math.max(0, list.indexOf(img)));
+}, true);
+
+// 拡大できる写真に虫眼鏡カーソルを付ける
+new MutationObserver(() => {
+  document.querySelectorAll('img:not(.zoomable):not([data-nozoom])').forEach((el) => {
+    if (!el.closest('.img-modal')) el.classList.add('zoomable');
+  });
+}).observe(document.documentElement, { childList: true, subtree: true });
 
 // ------------------------------------------------------------
 // クローゼット：編集（色・カテゴリ・名前・ブランド・メモ）

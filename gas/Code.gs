@@ -43,17 +43,20 @@
  *   ※共有リンク：https://kenken6291.github.io/fudan-style/?coord=<HistoryID>（開くにはログインと閲覧権限が必要）
  *   シート「ShareSettings」: UserID / DisplayName / ShowTryOn / UpdatedAt
  *                            （公開相手に表示する名前・試着イメージも見せるか。既定は見せない）
+ *   シート「OutfitChecks」 : CheckID / UserID / CreatedAt / PhotoUrl / Scene / Concern / Score / ResultJSON / Model
+ *                            （服チェック：今着ている服の写真とAIの評価・改善提案）
  *   いずれも初回アクセス時に自動作成されます。
  *
  * ■Googleドライブ
  *   マイフォト保存先　: 「FudanStyle_UserPhotos」フォルダ（ユーザーごとにサブフォルダ）
  *   試着イメージ保存先: 「FudanStyle_TryOnResults」フォルダ（ユーザーごとにサブフォルダ）
  *   クローゼット写真　: 「FudanStyle_Wardrobe」フォルダ（ユーザーごとにサブフォルダ）
+ *   服チェック写真　　: 「FudanStyle_OutfitChecks」フォルダ（ユーザーごとにサブフォルダ）
  *   ※LightX APIが画像を取得できるよう、保存した画像は「リンクを知っている全員が閲覧可」で共有されます。
  */
 
-const API_VERSION = '2026.11.19';
-const API_RELEASE_DATE = '2026-11-19';
+const API_VERSION = '2026.11.21';
+const API_RELEASE_DATE = '2026-11-21';
 const SESSION_TTL_SEC = 21600; // 6時間（CacheServiceの上限）
 
 // ============================================================
@@ -247,6 +250,16 @@ function doPost(e) {
         break;
       case 'analyzeWardrobePhoto':
         result = handleAnalyzeWardrobePhoto(body);
+        break;
+      // --- 服チェック（今着ている服の評価・改善提案） ---
+      case 'analyzeOutfit':
+        result = handleAnalyzeOutfit(body);
+        break;
+      case 'getOutfitChecks':
+        result = handleGetOutfitChecks(body);
+        break;
+      case 'deleteOutfitCheck':
+        result = handleDeleteOutfitCheck(body);
         break;
       // --- 共有（指定会員への公開） ---
       case 'getShareSettings':
@@ -959,6 +972,263 @@ function callGeminiForWardrobePhoto_(imageBase64, mimeType, model) {
     };
   }).filter(function (it) { return it.name; });
   return { items: items, usedModel: result.usedModel };
+}
+
+// ============================================================
+// 服チェック（今着ている服の写真 → AI評価・改善提案）
+//   シート「OutfitChecks」: CheckID / UserID / CreatedAt / PhotoUrl / Scene / Concern / Score / ResultJSON / Model
+//   写真保存先: 「FudanStyle_OutfitChecks」フォルダ（ユーザーごとにサブフォルダ）
+// ============================================================
+
+const OUTFIT_CHECK_FOLDER = 'FudanStyle_OutfitChecks';
+const OUTFIT_CHECK_ASPECTS = ['色合わせ', 'シルエット・サイズ感', 'TPO（場面に合っているか）', '季節感', '清潔感・こなれ感'];
+
+function getOutfitChecksSheet_() {
+  const ss = getSS_();
+  let sheet = ss.getSheetByName('OutfitChecks');
+  if (!sheet) {
+    sheet = ss.insertSheet('OutfitChecks');
+    sheet.appendRow(['CheckID', 'UserID', 'CreatedAt', 'PhotoUrl', 'Scene', 'Concern', 'Score', 'ResultJSON', 'Model']);
+  }
+  return sheet;
+}
+
+function getProfileForPrompt_(userId) {
+  const found = findUserById_(getUsersSheet_(), userId);
+  if (!found) return {};
+  const r = found.row;
+  return { ageGroup: r[5] || '', usualStyle: r[6] || '', ngElements: r[7] || '', gender: r[12] || '', hairStyle: r[13] || '' };
+}
+
+function handleAnalyzeOutfit(body) {
+  const userId = getUserIdFromToken_(body.token);
+  if (!userId) {
+    return { success: false, error: 'ログインが必要です。再度ログインしてください。' };
+  }
+  if (!body.imageBase64) {
+    return { success: false, error: '画像データがありません。' };
+  }
+  const mimeType = body.mimeType || 'image/jpeg';
+  const scene = String(body.scene || '').trim().slice(0, 100);
+  const concern = String(body.concern || '').trim().slice(0, 300);
+  const season = String(body.season || '').trim().slice(0, 20);
+
+  const model = resolveGeminiModel_(body.model, 'GEMINI_VISION_MODEL');
+  let result, usedModel;
+  try {
+    const r = callGeminiForOutfitCheck_({
+      imageBase64: body.imageBase64,
+      mimeType: mimeType,
+      model: model,
+      scene: scene,
+      concern: concern,
+      season: season,
+      profile: getProfileForPrompt_(userId),
+      wardrobe: getWardrobeItems_(userId)
+    });
+    result = r.result;
+    usedModel = r.usedModel;
+  } catch (err) {
+    return { success: false, error: '評価に失敗しました: ' + err.message };
+  }
+
+  if (!result.is_outfit) {
+    return { success: false, error: result.not_outfit_reason || '写真から服装を確認できませんでした。全身（または上半身）が写るように撮り直してください。' };
+  }
+
+  let saved;
+  try {
+    saved = saveBase64ImageToDrive_(OUTFIT_CHECK_FOLDER, userId, 'outfit_' + new Date().getTime() + '.jpg', body.imageBase64, mimeType);
+  } catch (err) {
+    return { success: false, error: '写真の保存に失敗しました: ' + err.message };
+  }
+
+  const checkId = Utilities.getUuid();
+  const createdAt = new Date();
+  getOutfitChecksSheet_().appendRow([checkId, userId, createdAt, saved.directUrl, scene, concern, result.total_score, JSON.stringify(result), usedModel]);
+
+  return {
+    success: true,
+    check: { checkId: checkId, createdAt: createdAt.toISOString(), photoUrl: saved.directUrl, scene: scene, concern: concern, score: result.total_score, result: result },
+    model: usedModel, requestedModel: model, fallback: usedModel !== model
+  };
+}
+
+function callGeminiForOutfitCheck_(o) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEYが設定されていません。');
+  }
+  const p = o.profile || {};
+  const wardrobeLines = (o.wardrobe || []).slice(0, 80).map(function (w) {
+    return '- id:' + w.itemId + ' / ' + w.category + ' / ' + w.name + (w.color ? ' / ' + w.color : '') + (w.brand ? ' / ' + w.brand : '');
+  });
+
+  const prompt = [
+    'あなたはユニクロ・無印良品・GU・H&Mなど身近なブランドに詳しい、やさしく率直なパーソナルスタイリストです。',
+    '写真の人物が「今着ている服装」を評価し、すぐに実行できる改善提案をしてください。',
+    '',
+    '【本人の情報】',
+    '・年代: ' + (p.ageGroup || '未登録') + ' / 性別: ' + (p.gender || '未登録') + ' / 髪型: ' + (p.hairStyle || '未登録'),
+    '・普段の系統: ' + (p.usualStyle || '未登録'),
+    '・避けたい要素: ' + (p.ngElements || 'なし'),
+    '・今日の場面: ' + (o.scene || '特に指定なし（普段使い）'),
+    '・季節・天気: ' + (o.season || '写真から判断'),
+    '・本人が気になっていること: ' + (o.concern || '特になし'),
+    '',
+    '【手持ちの服（クローゼット）】',
+    wardrobeLines.length ? wardrobeLines.join('\n') : '（登録なし）',
+    '',
+    '【ルール】',
+    '・人物の顔立ち・体型・容姿そのものは評価しないこと。評価するのは服・色・組み合わせ・着こなし・小物だけ。',
+    '・まず良いところを具体的に褒め、その上で改善点を伝える。否定的な言い方は避け、前向きな言葉で。',
+    '・評価項目は次の5つ。各項目 score は1〜5の整数: ' + OUTFIT_CHECK_ASPECTS.join('、'),
+    '・total_score は0〜100の整数（場面に合っているかを重視）。',
+    '・improvements は優先度の高い順に2〜4個。各提案は「今すぐできる工夫（着方・小物・タックイン等）」「手持ちの服と入れ替え」「買い足し」のどれかを type に入れる（quick / swap / buy）。',
+    '・type が swap の場合は、上のクローゼット一覧から該当する服の id を wardrobe_item_id に入れる（一覧にない場合は swap にしない）。',
+    '・type が buy の場合は、ユニクロ・無印良品・GU・H&M などで買える具体的なアイテム名・ブランド・おおよその税込価格（円の整数）を入れる。',
+    '・detected_items には写真で着用している服・靴・小物を最大6点（category は ' + WARDROBE_CATEGORIES.join('、') + ' から、color は ' + WARDROBE_COLORS.join('、') + ' から選ぶ）。',
+    '・写真に服装が確認できない場合は is_outfit を false にし、not_outfit_reason に理由を書く。',
+    '',
+    '【出力形式】JSONのみ',
+    '{',
+    '  "is_outfit": true,',
+    '  "not_outfit_reason": "",',
+    '  "total_score": 78,',
+    '  "headline": "ひとことで言うと（25文字程度）",',
+    '  "summary": "全体の講評（100〜150文字）",',
+    '  "style_tags": ["きれいめカジュアル", "ナチュラル"],',
+    '  "aspects": [ { "name": "色合わせ", "score": 4, "comment": "40文字程度" } ],',
+    '  "good_points": ["良いところ1", "良いところ2"],',
+    '  "improvements": [',
+    '    { "priority": 1, "type": "quick", "title": "提案の見出し", "detail": "どう変えるか（60文字程度）", "reason": "なぜ良くなるか（40文字程度）",',
+    '      "wardrobe_item_id": "", "item_name": "", "brand": "", "price": 0 }',
+    '  ],',
+    '  "scene_advice": "今日の場面に向けたひとこと（50文字程度）",',
+    '  "detected_items": [ { "category": "トップス", "name": "クルーネックT", "color": "白", "memo": "ゆったりめ" } ]',
+    '}'
+  ].join('\n');
+
+  const payload = {
+    contents: [{
+      role: 'user',
+      parts: [
+        { inline_data: { mime_type: o.mimeType, data: o.imageBase64 } },
+        { text: prompt }
+      ]
+    }],
+    generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
+  };
+
+  const res = callGeminiWithFallback_(o.model || resolveGeminiModel_('', 'GEMINI_VISION_MODEL'), apiKey, payload);
+  const json = res.json;
+  if (!json.candidates || !json.candidates.length || !json.candidates[0].content) {
+    throw new Error('Gemini APIから有効な応答が得られませんでした。');
+  }
+  const text = json.candidates[0].content.parts.map(function (part) { return part.text || ''; }).join('');
+  let parsed;
+  try {
+    parsed = JSON.parse(text.replace(/```json/g, '').replace(/```/g, '').trim());
+  } catch (e) {
+    throw new Error('AIの応答をJSONとして解析できませんでした。');
+  }
+  return { result: normalizeOutfitCheck_(parsed, o.wardrobe || []), usedModel: res.usedModel };
+}
+
+function normalizeOutfitCheck_(r, wardrobe) {
+  const str = function (v, n) { return String(v == null ? '' : v).trim().slice(0, n); };
+  const clampInt = function (v, min, max) {
+    const n = Math.round(Number(v));
+    return isNaN(n) ? min : Math.max(min, Math.min(max, n));
+  };
+  const ids = {};
+  wardrobe.forEach(function (w) { ids[w.itemId] = w; });
+
+  const out = {
+    is_outfit: r.is_outfit !== false,
+    not_outfit_reason: str(r.not_outfit_reason, 200),
+    total_score: clampInt(r.total_score, 0, 100),
+    headline: str(r.headline, 60),
+    summary: str(r.summary, 400),
+    style_tags: (Array.isArray(r.style_tags) ? r.style_tags : []).slice(0, 5).map(function (t) { return str(t, 20); }).filter(String),
+    aspects: (Array.isArray(r.aspects) ? r.aspects : []).slice(0, 6).map(function (a) {
+      return { name: str(a.name, 30), score: clampInt(a.score, 1, 5), comment: str(a.comment, 120) };
+    }).filter(function (a) { return a.name; }),
+    good_points: (Array.isArray(r.good_points) ? r.good_points : []).slice(0, 5).map(function (g) { return str(g, 120); }).filter(String),
+    improvements: (Array.isArray(r.improvements) ? r.improvements : []).slice(0, 4).map(function (im, i) {
+      let type = ['quick', 'swap', 'buy'].indexOf(im.type) !== -1 ? im.type : 'quick';
+      const wid = str(im.wardrobe_item_id, 60);
+      const w = ids[wid];
+      if (type === 'swap' && !w) type = 'quick';
+      const price = Math.round(Number(String(im.price || '').replace(/[^0-9.]/g, '')));
+      return {
+        priority: clampInt(im.priority || i + 1, 1, 9),
+        type: type,
+        title: str(im.title, 60),
+        detail: str(im.detail, 200),
+        reason: str(im.reason, 150),
+        wardrobe_item_id: type === 'swap' ? wid : '',
+        wardrobe_item: type === 'swap' ? { name: w.name, color: w.color, category: w.category, photoUrl: w.photoUrl } : null,
+        item_name: type === 'buy' ? str(im.item_name, 80) : '',
+        brand: type === 'buy' ? str(im.brand, 40) : '',
+        price: type === 'buy' && price > 0 ? price : 0
+      };
+    }).filter(function (im) { return im.title || im.detail; }),
+    scene_advice: str(r.scene_advice, 200),
+    detected_items: (Array.isArray(r.detected_items) ? r.detected_items : []).slice(0, 6).map(function (it) {
+      return {
+        category: WARDROBE_CATEGORIES.indexOf(it.category) !== -1 ? it.category : 'トップス',
+        name: str(it.name, 100),
+        color: WARDROBE_COLORS.indexOf(it.color) !== -1 ? it.color : '',
+        memo: str(it.memo, 200)
+      };
+    }).filter(function (it) { return it.name; })
+  };
+  out.improvements.sort(function (a, b) { return a.priority - b.priority; });
+  return out;
+}
+
+function handleGetOutfitChecks(body) {
+  const userId = getUserIdFromToken_(body.token);
+  if (!userId) {
+    return { success: false, error: 'ログインが必要です。再度ログインしてください。' };
+  }
+  const data = getOutfitChecksSheet_().getDataRange().getValues();
+  const list = [];
+  for (let i = 1; i < data.length; i++) {
+    const row = data[i];
+    if (row[1] !== userId) continue;
+    let result = null;
+    try { result = JSON.parse(row[7]); } catch (e) { result = null; }
+    list.push({
+      checkId: row[0],
+      createdAt: toIso_(row[2]),
+      photoUrl: row[3] || '',
+      scene: row[4] || '',
+      concern: row[5] || '',
+      score: Number(row[6]) || 0,
+      result: result
+    });
+  }
+  list.sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+  return { success: true, checks: list.slice(0, 100) };
+}
+
+function handleDeleteOutfitCheck(body) {
+  const userId = getUserIdFromToken_(body.token);
+  if (!userId) {
+    return { success: false, error: 'ログインが必要です。再度ログインしてください。' };
+  }
+  const sheet = getOutfitChecksSheet_();
+  const data = sheet.getDataRange().getValues();
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (data[i][0] === body.checkId && data[i][1] === userId) {
+      if (isOwnDriveImageUrl_(data[i][3])) trashDriveImageByUrl_(data[i][3]);
+      sheet.deleteRow(i + 1);
+      return { success: true };
+    }
+  }
+  return { success: false, error: '対象の記録が見つかりません。' };
 }
 
 // ============================================================
