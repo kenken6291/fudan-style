@@ -433,11 +433,11 @@
           <div class="flex items-center justify-between mb-2">
             <p class="text-xs" style="color:#5A543F">使う候補にする手持ちの服（タップで外せます）</p>
             <div id="wardrobePickBtns" class="flex items-center gap-3 shrink-0">
-              <button type="button" id="wardrobePickAllBtn" class="text-xs underline" style="color:var(--olive-deep)">全部選ぶ</button>
-              <button type="button" id="wardrobePickNoneBtn" class="text-xs underline" style="color:var(--olive-deep)">選択解除</button>
+              <button type="button" id="wardrobePickAllBtn" class="text-xs underline" style="color:var(--olive-deep)">すべて選ぶ</button>
+              <button type="button" id="wardrobePickNoneBtn" class="text-xs underline" style="color:var(--olive-deep)">すべて解除</button>
             </div>
           </div>
-          <div id="wardrobePickChips" class="flex flex-wrap gap-2"></div>
+          <div id="wardrobePickChips" class="flex flex-col gap-3"></div>
         </div>
       </div>
 
@@ -1724,17 +1724,64 @@ function renderWardrobePicker() {
   }
   allBtn.classList.remove('hidden');
   wrap.innerHTML = '';
+  wrap.className = 'flex flex-col gap-3';
+  // カテゴリごとにグループ化（定義順 → その他）
+  const groups = new Map();
+  WARDROBE_CATEGORIES.forEach((c) => groups.set(c, []));
   state.wardrobe.forEach((w) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip pick-chip px-3 py-1.5 rounded-full text-xs' + (state.pickedWardrobe.has(w.itemId) ? ' selected' : '');
-    b.textContent = `${w.category}：${wardrobeLabel(w)}`;
-    b.addEventListener('click', () => {
-      if (state.pickedWardrobe.has(w.itemId)) state.pickedWardrobe.delete(w.itemId);
-      else state.pickedWardrobe.add(w.itemId);
-      b.classList.toggle('selected');
+    const c = w.category || 'その他';
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c).push(w);
+  });
+  groups.forEach((items, cat) => {
+    if (!items.length) return;
+    const sec = document.createElement('div');
+    const head = document.createElement('div');
+    head.className = 'flex items-center justify-between mb-1.5';
+    const title = document.createElement('p');
+    title.className = 'text-xs font-medium';
+    title.style.color = '#5A543F';
+    const btns = document.createElement('div');
+    btns.className = 'flex items-center gap-3 shrink-0';
+    const selAll = document.createElement('button');
+    selAll.type = 'button';
+    selAll.className = 'text-xs underline';
+    selAll.style.color = 'var(--olive-deep)';
+    selAll.textContent = '全部選ぶ';
+    const selNone = selAll.cloneNode(false);
+    selNone.textContent = '選択解除';
+    btns.append(selAll, selNone);
+    head.append(title, btns);
+    const chips = document.createElement('div');
+    chips.className = 'flex flex-wrap gap-2';
+    const updateTitle = () => {
+      const n = items.filter((w) => state.pickedWardrobe.has(w.itemId)).length;
+      title.textContent = `${cat}（${n}/${items.length}）`;
+    };
+    items.forEach((w) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip pick-chip px-3 py-1.5 rounded-full text-xs' + (state.pickedWardrobe.has(w.itemId) ? ' selected' : '');
+      b.textContent = wardrobeLabel(w);
+      b.addEventListener('click', () => {
+        if (state.pickedWardrobe.has(w.itemId)) state.pickedWardrobe.delete(w.itemId);
+        else state.pickedWardrobe.add(w.itemId);
+        b.classList.toggle('selected');
+        updateTitle();
+      });
+      chips.appendChild(b);
     });
-    wrap.appendChild(b);
+    selAll.addEventListener('click', () => {
+      items.forEach((w) => state.pickedWardrobe.add(w.itemId));
+      renderWardrobePicker();
+    });
+    selNone.addEventListener('click', () => {
+      items.forEach((w) => state.pickedWardrobe.delete(w.itemId));
+      renderWardrobePicker();
+    });
+    updateTitle();
+    sec.append(head, chips);
+    wrap.appendChild(sec);
   });
 }
 
