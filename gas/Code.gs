@@ -1576,7 +1576,11 @@ function buildTryOnPrompt_(proposal) {
     return (item.category || '') + ': ' + (item.brand || '') + ' ' + (item.name || '');
   }).join('、');
   const summary = proposal.coordination_summary || '';
-  return 'この人物に次のコーディネートを着せてください。' + summary + ' 着用アイテム: ' + items + '。自然な質感で、顔・体型・背景はそのままに、服だけを置き換えてください。';
+  const hasShoes = (proposal.items || []).some(function (item) { return item.category === '靴'; });
+  const shoeRule = hasShoes
+    ? '必ず靴を履かせてください（裸足は不可）。'
+    : '必ず靴を履かせてください（裸足は不可）。コーディネートに合うシンプルな靴（革靴・ローファー・スニーカーなど）を合わせてください。';
+  return 'この人物に次のコーディネートを着せてください。' + summary + ' 着用アイテム: ' + items + '。' + shoeRule + '自然な質感で、顔・体型・背景はそのままに、服と靴を置き換えてください。';
 }
 
 function callLightXOutfit_(imageUrl, textPrompt) {
@@ -1703,6 +1707,8 @@ function buildGeminiTryOnPrompt_(proposal, profile, refItemLabels) {
   lines.push('Strict rules:');
   lines.push('- Keep the person\'s face, facial features, skin tone, hairstyle, body shape, pose and the background exactly the same.');
   lines.push('- Replace ONLY the clothing (and shoes/bag/accessories if listed).');
+  lines.push('- The person MUST ALWAYS be wearing shoes. NEVER show bare feet or socks only, even if the original photo shows bare feet.');
+  lines.push('- If no shoes are listed in the outfit items, add plain everyday shoes that match the outfit (e.g. simple leather shoes, loafers or clean sneakers in a neutral color).');
   lines.push('- Make the fabric, wrinkles, fit, lighting and shadows look natural and photorealistic, like a real casual snapshot.');
   lines.push('- These are everyday mass-market clothes (UNIQLO, MUJI, GU, H&M etc.). Do NOT add visible logos or text.');
   lines.push('- Output a single photo only. No collage, no captions, no split view.');
