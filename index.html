@@ -153,6 +153,19 @@
   .pick-chip{ border:1px dashed var(--line); background:var(--paper); color:#8A8271; }
   .pick-chip.selected{ border-style:solid; background:var(--paper-soft); color:var(--ink); border-color:var(--olive); }
   .pick-chip.selected::before{ content:'✓ '; color:var(--olive-deep); }
+  /* 手持ち服ピッカー：カテゴリ別グループ */
+  #wardrobePickChips{ display:flex; flex-direction:column; gap:0; }
+  .pick-group{ padding:12px 0; border-top:1px solid var(--line); }
+  .pick-group:first-child{ border-top:none; padding-top:4px; }
+  .pick-group-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; flex-wrap:wrap; }
+  .pick-group-title{ font-size:13px; font-weight:600; color:var(--ink); letter-spacing:.05em; }
+  .pick-group-count{ font-size:11px; font-weight:400; color:#8A8271; margin-left:6px; }
+  .pick-group-btns{ display:flex; gap:6px; flex-shrink:0; }
+  .pick-mini-btn{ font-size:11px; padding:3px 10px; border:1px solid var(--line); border-radius:9999px; background:var(--paper); color:var(--olive-deep); white-space:nowrap; }
+  .pick-mini-btn:hover{ border-color:var(--olive); }
+  .pick-group-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  #wardrobePickBtns{ display:flex; gap:12px; flex-shrink:0; white-space:nowrap; }
+  #wardrobePickBtns.hidden{ display:none; }
   .form-row2{ display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
   .closet-thumb{ width:48px; height:48px; border-radius:.35rem; object-fit:cover; flex-shrink:0; background:var(--paper); border:1px solid var(--line); cursor:zoom-in; }
   /* --- 写真から登録 --- */
@@ -432,12 +445,12 @@
         <div id="wardrobePickArea" class="hidden mt-5 card-line rounded-lg p-3" style="background:var(--paper-soft)">
           <div class="flex items-center justify-between mb-2">
             <p class="text-xs" style="color:#5A543F">使う候補にする手持ちの服（タップで外せます）</p>
-            <div id="wardrobePickBtns" class="flex items-center gap-3 shrink-0">
+            <div id="wardrobePickBtns">
               <button type="button" id="wardrobePickAllBtn" class="text-xs underline" style="color:var(--olive-deep)">すべて選ぶ</button>
               <button type="button" id="wardrobePickNoneBtn" class="text-xs underline" style="color:var(--olive-deep)">すべて解除</button>
             </div>
           </div>
-          <div id="wardrobePickChips" class="flex flex-col gap-3"></div>
+          <div id="wardrobePickChips"></div>
         </div>
       </div>
 
@@ -1713,6 +1726,10 @@ function renderWardrobeList() {
   });
 }
 
+function escapeHtmlPick(t) {
+  return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function renderWardrobePicker() {
   const wrap = document.getElementById('wardrobePickChips');
   const allBtn = document.getElementById('wardrobePickBtns');
@@ -1724,7 +1741,6 @@ function renderWardrobePicker() {
   }
   allBtn.classList.remove('hidden');
   wrap.innerHTML = '';
-  wrap.className = 'flex flex-col gap-3';
   // カテゴリごとにグループ化（定義順 → その他）
   const groups = new Map();
   WARDROBE_CATEGORIES.forEach((c) => groups.set(c, []));
@@ -1736,27 +1752,26 @@ function renderWardrobePicker() {
   groups.forEach((items, cat) => {
     if (!items.length) return;
     const sec = document.createElement('div');
+    sec.className = 'pick-group';
     const head = document.createElement('div');
-    head.className = 'flex items-center justify-between mb-1.5';
+    head.className = 'pick-group-head';
     const title = document.createElement('p');
-    title.className = 'text-xs font-medium';
-    title.style.color = '#5A543F';
+    title.className = 'pick-group-title';
     const btns = document.createElement('div');
-    btns.className = 'flex items-center gap-3 shrink-0';
+    btns.className = 'pick-group-btns';
     const selAll = document.createElement('button');
     selAll.type = 'button';
-    selAll.className = 'text-xs underline';
-    selAll.style.color = 'var(--olive-deep)';
+    selAll.className = 'pick-mini-btn';
     selAll.textContent = '全部選ぶ';
     const selNone = selAll.cloneNode(false);
     selNone.textContent = '選択解除';
     btns.append(selAll, selNone);
     head.append(title, btns);
     const chips = document.createElement('div');
-    chips.className = 'flex flex-wrap gap-2';
+    chips.className = 'pick-group-chips';
     const updateTitle = () => {
       const n = items.filter((w) => state.pickedWardrobe.has(w.itemId)).length;
-      title.textContent = `${cat}（${n}/${items.length}）`;
+      title.innerHTML = `${escapeHtmlPick(cat)}<span class="pick-group-count">${n} / ${items.length} 選択中</span>`;
     };
     items.forEach((w) => {
       const b = document.createElement('button');
