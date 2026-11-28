@@ -432,7 +432,10 @@
         <div id="wardrobePickArea" class="hidden mt-5 card-line rounded-lg p-3" style="background:var(--paper-soft)">
           <div class="flex items-center justify-between mb-2">
             <p class="text-xs" style="color:#5A543F">使う候補にする手持ちの服（タップで外せます）</p>
-            <button type="button" id="wardrobePickAllBtn" class="text-xs underline" style="color:var(--olive-deep)">全部選ぶ</button>
+            <div id="wardrobePickBtns" class="flex items-center gap-3 shrink-0">
+              <button type="button" id="wardrobePickAllBtn" class="text-xs underline" style="color:var(--olive-deep)">全部選ぶ</button>
+              <button type="button" id="wardrobePickNoneBtn" class="text-xs underline" style="color:var(--olive-deep)">選択解除</button>
+            </div>
           </div>
           <div id="wardrobePickChips" class="flex flex-wrap gap-2"></div>
         </div>
@@ -1568,8 +1571,11 @@ function bindModeCards() {
     card.addEventListener('click', () => setMode(card.dataset.mode));
   });
   document.getElementById('wardrobePickAllBtn').addEventListener('click', () => {
-    const allPicked = state.pickedWardrobe.size === state.wardrobe.length;
-    state.pickedWardrobe = allPicked ? new Set() : new Set(state.wardrobe.map((w) => w.itemId));
+    state.pickedWardrobe = new Set(state.wardrobe.map((w) => w.itemId));
+    renderWardrobePicker();
+  });
+  document.getElementById('wardrobePickNoneBtn').addEventListener('click', () => {
+    state.pickedWardrobe = new Set();
     renderWardrobePicker();
   });
 }
@@ -1709,7 +1715,7 @@ function renderWardrobeList() {
 
 function renderWardrobePicker() {
   const wrap = document.getElementById('wardrobePickChips');
-  const allBtn = document.getElementById('wardrobePickAllBtn');
+  const allBtn = document.getElementById('wardrobePickBtns');
   if (!state.wardrobe.length) {
     wrap.innerHTML = '<p class="text-xs" style="color:#8A8271">クローゼットが空です。<button type="button" id="goClosetBtn" class="underline" style="color:var(--olive-deep)">クローゼットに服を登録する</button></p>';
     allBtn.classList.add('hidden');
@@ -1717,7 +1723,6 @@ function renderWardrobePicker() {
     return;
   }
   allBtn.classList.remove('hidden');
-  allBtn.textContent = state.pickedWardrobe.size === state.wardrobe.length ? '全部外す' : '全部選ぶ';
   wrap.innerHTML = '';
   state.wardrobe.forEach((w) => {
     const b = document.createElement('button');
@@ -1728,7 +1733,6 @@ function renderWardrobePicker() {
       if (state.pickedWardrobe.has(w.itemId)) state.pickedWardrobe.delete(w.itemId);
       else state.pickedWardrobe.add(w.itemId);
       b.classList.toggle('selected');
-      allBtn.textContent = state.pickedWardrobe.size === state.wardrobe.length ? '全部外す' : '全部選ぶ';
     });
     wrap.appendChild(b);
   });
