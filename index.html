@@ -223,6 +223,36 @@
   .oc-hist .sc{ font-family:'Shippori Mincho', serif; font-size:1.3rem; color:var(--olive-deep); flex-shrink:0; min-width:3.2rem; text-align:right; }
   .oc-hist .meta{ font-size:.7rem; color:#8A8271; }
   .oc-hist .hl{ font-size:.82rem; margin-top:.1rem; }
+  /* 服チェック比較 */
+  .oc-hist-head{ display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-top:2rem; flex-wrap:wrap; }
+  .oc-hist-head-right{ display:flex; align-items:center; gap:.9rem; }
+  .oc-cmp-toggle{ font-size:.75rem; text-decoration:underline; color:var(--olive-deep); white-space:nowrap; }
+  .oc-cmp-hint{ font-size:.72rem; color:#8A8271; margin-top:.4rem; }
+  .oc-hist.cmp-on{ cursor:pointer; }
+  .oc-hist .oc-cmp-check{ width:1.1rem; height:1.1rem; flex-shrink:0; accent-color:var(--olive-deep); }
+  .oc-hist.cmp-selected{ background:#E5E7D6; }
+  .oc-cmp{ border:1px solid var(--line); border-radius:.6rem; background:var(--paper-soft); padding:1rem; margin:1rem 0; animation:fadein .3s ease; }
+  .oc-cmp-ttl{ font-family:'Shippori Mincho', serif; font-size:.95rem; color:var(--olive-deep); margin-bottom:.7rem; }
+  .oc-cmp-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .oc-cmp-table{ border-collapse:separate; border-spacing:0; width:100%; font-size:.78rem; }
+  .oc-cmp-table th, .oc-cmp-table td{ padding:.45rem .5rem; border-bottom:1px dashed var(--line); vertical-align:top; text-align:center; }
+  .oc-cmp-table tr:last-child th, .oc-cmp-table tr:last-child td{ border-bottom:none; }
+  .oc-cmp-table th.rowh{ text-align:left; font-weight:400; color:#5A543F; white-space:nowrap; position:sticky; left:0; background:var(--paper-soft); z-index:1; min-width:6.5rem; }
+  .oc-cmp-table td{ min-width:8.5rem; }
+  .oc-cmp-photo{ width:100%; max-width:130px; aspect-ratio:3/4; object-fit:cover; border-radius:.45rem; border:1px solid var(--line); margin:0 auto; cursor:zoom-in; }
+  .oc-cmp-date{ font-size:.7rem; color:#8A8271; margin-top:.3rem; }
+  .oc-cmp-total{ font-family:'Shippori Mincho', serif; font-size:1.7rem; line-height:1; color:var(--olive-deep); }
+  .oc-cmp-total small{ font-size:.7rem; color:#8A8271; margin-left:.1rem; }
+  .oc-cmp-stars{ letter-spacing:.05em; color:var(--olive-deep); }
+  .oc-cmp-stars .off{ color:#D8D0BE; }
+  .oc-cmp-best{ background:#E5E7D6; border-radius:.35rem; }
+  .oc-cmp-crown{ display:inline-block; font-size:.62rem; padding:.02rem .4rem; border-radius:9999px; background:var(--olive-deep); color:var(--paper-soft); margin-top:.25rem; }
+  .oc-cmp-text{ text-align:left !important; color:#3A372E; line-height:1.6; }
+  .oc-cmp-text ul{ padding-left:1rem; list-style:disc; }
+  .oc-cmp-open{ font-size:.7rem; text-decoration:underline; color:var(--olive-deep); margin-top:.35rem; }
+  .oc-cmp-diff{ font-size:.65rem; margin-left:.2rem; }
+  .oc-cmp-diff.up{ color:var(--olive-deep); }
+  .oc-cmp-diff.down{ color:var(--clay); }
   /* 写真ビューア（拡大表示・保存） */
   .img-modal{ position:fixed; inset:0; background:rgba(30,30,26,.92); z-index:60; display:flex; flex-direction:column; }
   .img-modal .iv-stage{ flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; padding:3.2rem .75rem .75rem; -webkit-overflow-scrolling:touch; }
@@ -647,10 +677,15 @@
 
       <div id="ocResult"></div>
 
-      <div class="flex items-center justify-between mt-8">
+      <div class="oc-hist-head">
         <p class="serif text-base">これまでの服チェック</p>
-        <p id="ocCount" class="text-xs" style="color:#8A8271"></p>
+        <div class="oc-hist-head-right">
+          <p id="ocCount" class="text-xs" style="color:#8A8271"></p>
+          <button type="button" id="ocCompareToggle" class="oc-cmp-toggle hidden">比較する</button>
+        </div>
       </div>
+      <p id="ocCompareHint" class="oc-cmp-hint hidden">比べたい記録を2〜4件タップして選んでください（古い順に左から並びます）。</p>
+      <div id="ocCompareArea"></div>
       <div id="ocHistoryList" class="mt-2"></div>
     </div>
 
@@ -2161,9 +2196,17 @@ function renderOutfitHistory() {
   const listEl = document.getElementById('ocHistoryList');
   const countEl = document.getElementById('ocCount');
   const list = outfitState.checks;
+  const cmpBtn = document.getElementById('ocCompareToggle');
+  // 削除済みの記録は比較対象から外す
+  Array.from(ocCompare.selected).forEach((id) => {
+    if (!list.some((c) => c.checkId === id)) ocCompare.selected.delete(id);
+  });
+  cmpBtn.classList.toggle('hidden', list.length < 2);
+  if (list.length < 2 && ocCompare.mode) setOcCompareMode(false, true);
   if (!list.length) {
     countEl.textContent = '';
     listEl.innerHTML = '<p class="text-sm" style="color:#8A8271">まだ記録がありません。今日の服を撮ってみましょう。</p>';
+    renderOutfitCompare();
     return;
   }
   const avg = Math.round(list.reduce((s, c) => s + (c.score || 0), 0) / list.length);
@@ -2172,20 +2215,145 @@ function renderOutfitHistory() {
   list.forEach((c) => {
     const r = c.result || {};
     const row = document.createElement('div');
-    row.className = 'oc-hist';
+    const picked = ocCompare.selected.has(c.checkId);
+    row.className = 'oc-hist' + (ocCompare.mode ? ' cmp-on' : '') + (picked ? ' cmp-selected' : '');
     row.innerHTML = `
+      ${ocCompare.mode ? `<input type="checkbox" class="oc-cmp-check" ${picked ? 'checked' : ''} tabindex="-1">` : ''}
       ${c.photoUrl ? `<img src="${escapeHtml(c.photoUrl)}" alt="" loading="lazy">` : ''}
       <div style="flex:1; min-width:0">
         <p class="meta">${escapeHtml(new Date(c.createdAt).toLocaleDateString('ja-JP'))}${c.scene ? ' ・ ' + escapeHtml(c.scene) : ''}</p>
         <p class="hl">${escapeHtml(r.headline || r.summary || '')}</p>
       </div>
       <span class="sc">${c.score}<small style="font-size:.7rem">点</small></span>`;
-    row.addEventListener('click', () => {
+    row.addEventListener('click', (ev) => {
+      if (ocCompare.mode) {
+        ev.preventDefault();
+        if (ocCompare.selected.has(c.checkId)) {
+          ocCompare.selected.delete(c.checkId);
+        } else {
+          if (ocCompare.selected.size >= OC_COMPARE_MAX) {
+            alert(`比較できるのは${OC_COMPARE_MAX}件までです。`);
+            return;
+          }
+          ocCompare.selected.add(c.checkId);
+        }
+        renderOutfitHistory();
+        return;
+      }
       const resultEl = document.getElementById('ocResult');
       renderOutfitResult(resultEl, c);
       resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     listEl.appendChild(row);
+  });
+  renderOutfitCompare();
+}
+
+// ------------------------------------------------------------
+// 服チェックの比較
+// ------------------------------------------------------------
+const OC_COMPARE_MAX = 4;
+const ocCompare = { mode: false, selected: new Set() };
+
+function setOcCompareMode(on, silent) {
+  ocCompare.mode = on;
+  if (!on) ocCompare.selected.clear();
+  document.getElementById('ocCompareToggle').textContent = on ? '比較をやめる' : '比較する';
+  document.getElementById('ocCompareHint').classList.toggle('hidden', !on);
+  if (!silent) renderOutfitHistory();
+}
+
+document.getElementById('ocCompareToggle')?.addEventListener('click', () => setOcCompareMode(!ocCompare.mode));
+
+function ocStars(score) {
+  const n = Math.max(0, Math.min(5, Math.round(Number(score) || 0)));
+  return `<span class="oc-cmp-stars">${'★'.repeat(n)}<span class="off">${'★'.repeat(5 - n)}</span></span>`;
+}
+
+function renderOutfitCompare() {
+  const area = document.getElementById('ocCompareArea');
+  if (!area) return;
+  if (!ocCompare.mode || ocCompare.selected.size < 2) {
+    area.innerHTML = (ocCompare.mode && ocCompare.selected.size === 1)
+      ? '<p class="oc-cmp-hint">あと1件以上選ぶと比較表が出ます。</p>'
+      : '';
+    return;
+  }
+  // 古い順（左が古い → 右が新しい）
+  const items = outfitState.checks
+    .filter((c) => ocCompare.selected.has(c.checkId))
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+
+  // 項目別評価の名前を、出てきた順に集める
+  const aspectNames = [];
+  items.forEach((c) => ((c.result || {}).aspects || []).forEach((a) => {
+    if (a && a.name && aspectNames.indexOf(a.name) === -1) aspectNames.push(a.name);
+  }));
+
+  const totals = items.map((c) => Number(c.score != null ? c.score : (c.result || {}).total_score) || 0);
+  const maxTotal = Math.max.apply(null, totals);
+
+  const head = items.map((c) => `
+    <td>
+      ${c.photoUrl ? `<img src="${escapeHtml(c.photoUrl)}" class="oc-cmp-photo" alt="">` : ''}
+      <p class="oc-cmp-date">${escapeHtml(new Date(c.createdAt).toLocaleDateString('ja-JP'))}${c.scene ? '<br>' + escapeHtml(c.scene) : ''}</p>
+      <button type="button" class="oc-cmp-open" data-id="${escapeHtml(c.checkId)}">詳しく見る</button>
+    </td>`).join('');
+
+  const totalRow = items.map((c, i) => {
+    const best = totals[i] === maxTotal && totals.filter((t) => t === maxTotal).length < items.length;
+    let diff = '';
+    if (i > 0) {
+      const d = totals[i] - totals[i - 1];
+      if (d) diff = `<span class="oc-cmp-diff ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>`;
+    }
+    return `<td class="${best ? 'oc-cmp-best' : ''}">
+      <span class="oc-cmp-total">${totals[i]}<small>点</small></span>${diff}
+      ${best ? '<br><span class="oc-cmp-crown">いちばん高評価</span>' : ''}
+    </td>`;
+  }).join('');
+
+  const aspectRows = aspectNames.map((name) => {
+    const scores = items.map((c) => {
+      const a = ((c.result || {}).aspects || []).find((x) => x.name === name);
+      return a ? Number(a.score) || 0 : null;
+    });
+    const valid = scores.filter((v) => v !== null);
+    const mx = valid.length ? Math.max.apply(null, valid) : null;
+    const allSame = valid.length && valid.every((v) => v === mx);
+    const cells = scores.map((v) => v === null
+      ? '<td style="color:#B8AF9C">―</td>'
+      : `<td class="${!allSame && v === mx ? 'oc-cmp-best' : ''}">${ocStars(v)}</td>`).join('');
+    return `<tr><th class="rowh">${escapeHtml(name)}</th>${cells}</tr>`;
+  }).join('');
+
+  const textRow = (label, fn) => `<tr><th class="rowh">${label}</th>${items.map((c) => `<td class="oc-cmp-text">${fn(c.result || {}, c) || '<span style="color:#B8AF9C">―</span>'}</td>`).join('')}</tr>`;
+  const listHtml = (arr) => (arr && arr.length) ? `<ul>${arr.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>` : '';
+
+  area.innerHTML = `
+    <div class="oc-cmp">
+      <p class="oc-cmp-ttl">服チェックの比較（${items.length}件）</p>
+      <div class="oc-cmp-scroll">
+        <table class="oc-cmp-table">
+          <tr><th class="rowh"></th>${head}</tr>
+          <tr><th class="rowh">総合点</th>${totalRow}</tr>
+          ${aspectRows}
+          ${textRow('ひとこと', (r) => r.headline ? escapeHtml(r.headline) : '')}
+          ${textRow('スタイル', (r) => (r.style_tags || []).map((t) => `<span class="oc-tag">${escapeHtml(t)}</span>`).join(' '))}
+          ${textRow('良いところ', (r) => listHtml(r.good_points))}
+          ${textRow('改善の提案', (r) => listHtml((r.improvements || []).map((im) => im.title).filter(Boolean)))}
+        </table>
+      </div>
+    </div>`;
+
+  area.querySelectorAll('.oc-cmp-open').forEach((b) => {
+    b.addEventListener('click', () => {
+      const c = outfitState.checks.find((x) => x.checkId === b.dataset.id);
+      if (!c) return;
+      const resultEl = document.getElementById('ocResult');
+      renderOutfitResult(resultEl, c);
+      resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   });
 }
 
